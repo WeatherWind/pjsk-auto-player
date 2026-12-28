@@ -15,7 +15,7 @@
 adb:
   executable: "adb"           # ADB 路径 (PATH 或绝对路径)
   device_serial: ""           # 设备序列号 (多设备时必填)
-  screencap_method: "auto"    # auto | exec-out | file | scrcpy
+  screencap_method: "auto"    # auto | raw | exec-out | file | scrcpy
   temp_dir: "/sdcard/"
   auto_connect: true          # 启动时自动连接
   reconnect_delay: 2.0        # 断线后重试间隔 (秒)
