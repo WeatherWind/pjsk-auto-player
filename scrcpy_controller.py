@@ -46,6 +46,7 @@ class ScrcpyController:
         self._lock = threading.Lock()
         self._running = False
         self._reader_thread: Optional[threading.Thread] = None
+        self._stderr_thread: Optional[threading.Thread] = None
         self._frame_count = 0
         self._fps = 0.0
         self._last_fps_time = time.time()
@@ -111,7 +112,7 @@ class ScrcpyController:
             self._process = subprocess.Popen(
                 cmd,
                 stdout=subprocess.PIPE,
-                stderr=subprocess.DEVNULL,
+                stderr=subprocess.PIPE,
                 bufsize=0,  # 无缓冲
             )
         except FileNotFoundError:
@@ -128,6 +129,12 @@ class ScrcpyController:
             name="scrcpy-ppm-reader"
         )
         self._reader_thread.start()
+        self._stderr_thread = threading.Thread(
+            target=self._read_stderr,
+            daemon=True,
+            name="scrcpy-stderr-reader",
+        )
+        self._stderr_thread.start()
 
         # 等待首帧
         for _ in range(100):
@@ -141,6 +148,19 @@ class ScrcpyController:
         logger.warning("scrcpy PPM 启动超时 (未收到帧)")
         self.stop()
         return False
+
+    def _read_stderr(self):
+        """持续读取 scrcpy stderr，避免错误原因被静默丢弃或管道阻塞。"""
+        process = self._process
+        if process is None or process.stderr is None:
+            return
+        try:
+            for raw_line in iter(process.stderr.readline, b""):
+                message = raw_line.decode("utf-8", errors="replace").strip()
+                if message:
+                    logger.warning("scrcpy: %s", message)
+        except (OSError, ValueError):
+            pass
 
     def _read_loop(self):
         """
@@ -297,4 +317,7 @@ class ScrcpyController:
                 except Exception:
                     pass
             self._process = None
+        if self._stderr_thread and self._stderr_thread.is_alive():
+            self._stderr_thread.join(timeout=1)
+        self._stderr_thread = None
         logger.info("scrcpy PPM 已停止")
