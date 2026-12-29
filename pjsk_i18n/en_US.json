@@ -1,0 +1,129 @@
+{
+  "app": {
+    "name": "PJSK Auto Player",
+    "description": "Computer Vision Automation Research Tool",
+    "version": "v{version}"
+  },
+  "play": {
+    "start": "Start",
+    "stop": "Stop",
+    "pause": "Pause",
+    "resume": "Resume",
+    "mode": {
+      "ap": "Precision Strategy",
+      "fc": "Stability Strategy",
+      "live": "Basic Strategy",
+      "auto": "Mixed Strategy"
+    }
+  },
+  "status": {
+    "idle": "Idle",
+    "running": "Running",
+    "paused": "Paused",
+    "stopped": "Stopped",
+    "error": "Error"
+  },
+  "scene": {
+    "game": "Monitoring",
+    "result": "Result Screen",
+    "menu": "Main Menu",
+    "loading": "Loading",
+    "unknown": "Unknown Page"
+  },
+  "error": {
+    "game_stuck": "Screen frozen, refreshing",
+    "game_bug": "State anomaly, resetting process",
+    "page_unknown": "Unknown page, navigating back",
+    "connection_lost": "Connection lost, waiting reconnect",
+    "too_many_click": "Too many clicks, stopped",
+    "task_timeout": "Task timeout"
+  },
+  "controller": {
+    "adb": "ADB Controller",
+    "scrcpy": "scrcpy Controller",
+    "minitouch": "minitouch Touch",
+    "combined": "Smart Router"
+  },
+  "config": {
+    "loading": "Loading config...",
+    "saved": "Config saved",
+    "hot_reload": "Config hot-reloaded",
+    "validation_error": "Config validation failed"
+  },
+  "pipeline": {
+    "task_start": "Task started: {name}",
+    "task_complete": "Task complete: {name}",
+    "task_failed": "Task failed: {name}",
+    "task_retry": "Retrying ({count}/{max})"
+  },
+  "gui": {
+    "title": "Automation Dashboard",
+    "dark_mode": "Dark Mode",
+    "light_mode": "Light Mode",
+    "language": "Language",
+    "stats": {
+      "songs_played": "{count} rounds completed",
+      "fps": "FPS",
+      "latency": "Response Latency (ms)",
+      "accuracy": "Precision Rate"
+    }
+  },
+  "wizard": {
+    "welcome": "Welcome to PJSK Auto Player",
+    "step1": "Select Language",
+    "step2": "Connect Device",
+    "step3": "Screen Calibration",
+    "step4": "Select Mode",
+    "step5": "Setup Complete",
+    "finish": "Setup complete! Ready to run"
+  },
+  "notification": {
+    "song_complete": "Round complete: {title}",
+    "error_occurred": "Error occurred: {msg}",
+    "batch_complete": "Batch complete: {count} rounds"
+  },
+  "team": {
+    "builder": "Config Assistant",
+    "event_bonus": "Bonus: {bonus}%",
+    "total_power": "Total: {power}"
+  },
+  "anti_detection": {
+    "enabled": "Operation Randomization Active",
+    "jitter_timing": "Timing perturbation ±{ms}ms",
+    "jitter_position": "Position perturbation ±{px}px",
+    "miss_sim": "Interval variation {pct}%"
+  },
+  "game_settings": {
+    "reading": "Reading in-game settings...",
+    "success": "Game settings read successfully",
+    "failed": "Failed to read game settings",
+    "timing_offset": "Timing Adjustment",
+    "note_speed": "Note Speed",
+    "server_detected": "Server detected: {server}",
+    "server_manual": "Server specified: {server}",
+    "calibrated": "Calibrated: latency={latency}ms advance={advance}ms velocity={factor}",
+    "navigating": "Navigating to game settings...",
+    "returning": "Returning to main menu..."
+  },
+  "calibrate": {
+    "start": "Starting calibration...",
+    "complete": "Calibration complete! Config updated.",
+    "reading_latency": "Measuring ADB latency...",
+    "reading_settings": "Reading in-game settings...",
+    "applying": "Applying calibration parameters..."
+  },
+  "cli": {
+    "help": "Usage: python main.py [command]",
+    "commands": {
+      "start": "Start single run",
+      "auto": "Continuous run",
+      "web": "Web dashboard",
+      "daemon": "Background daemon",
+      "setup": "Setup wizard",
+      "calibrate": "Auto calibrate",
+      "status": "View status",
+      "stop": "Stop daemon",
+      "config": "Config management"
+    }
+  }
+}
