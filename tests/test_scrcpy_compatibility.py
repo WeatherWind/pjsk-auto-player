@@ -11,7 +11,7 @@ def test_scrcpy_help_without_ppm_flag_is_not_supported(monkeypatch):
         "controller.scrcpy.subprocess.run",
         lambda *args, **kwargs: SimpleNamespace(
             returncode=0,
-            stdout="scrcpy 5.2\\nOptions: --record --v4l2-sink",
+            stdout="scrcpy 5.2\nOptions: --record --v4l2-sink",
             stderr="",
         ),
     )
