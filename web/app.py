@@ -27,6 +27,7 @@ API 端点:
 """
 
 import argparse
+import errno
 import base64
 import json
 import logging
@@ -700,7 +701,7 @@ class WebApp:
         try:
             self._server = HTTPServer((self.host, self.port), WebHandler)
         except OSError as exc:
-            if exc.errno == 98:
+            if exc.errno == errno.EADDRINUSE:
                 logger.error(
                     "Web server cannot bind %s:%s: address already in use. "
                     "Another PJSK instance or service is already listening; "
