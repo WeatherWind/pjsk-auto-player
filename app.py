@@ -8,6 +8,7 @@ PJSK Auto Player — 应用主类 (Application Manager)
 import logging
 import os
 import threading
+import socket
 import time
 from typing import Optional
 
@@ -436,14 +437,27 @@ class PjskApp:
         logger.error("Device reconnection failed after %d attempts", max_retries)
 
     def _start_web_server(self):
-        """启动 Web 服务器（后台线程）。"""
+        """启动 Web 服务器（后台线程），避免重复绑定已占用端口。"""
         try:
             from web.app import WebApp
-            port = self.config.get("web", {}).get("port", 8080)
+            port = int(self.config.get("web", {}).get("port", 8080))
+
+            # 桌面启动器可能已经启动了 WebApp。探测本机监听端口，
+            # 避免执行开始时再创建第二个服务器并触发 EADDRINUSE。
+            try:
+                with socket.create_connection(("127.0.0.1", port), timeout=0.25):
+                    logger.info(
+                        "Web server already listening on port %d; reusing existing service",
+                        port,
+                    )
+                    return
+            except OSError:
+                pass
+
             web_app = WebApp(profile=self.profile, port=port, app=self)
             t = threading.Thread(target=web_app.run, daemon=True, name="web-server")
             t.start()
-            logger.info("Web server started on port %d", port)
+            logger.info("Web server startup requested on port %d", port)
         except Exception as e:
             logger.warning("Web server failed: %s", e)
 
