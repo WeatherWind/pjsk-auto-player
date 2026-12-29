@@ -136,6 +136,10 @@ class ADBController(BaseController):
         import cv2  # Delayed import to avoid forcing cv2 at import time
 
         method = self._screencap_method
+        # "auto" is documented in config.yaml. The CombinedController already
+        # attempts scrcpy first, so the ADB fallback should use exec-out.
+        if method == "auto":
+            method = "exec-out"
         if method == "exec-out":
             return self._screencap_execout(cv2)
         elif method == "file":

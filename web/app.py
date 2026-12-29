@@ -276,8 +276,13 @@ class WebHandler(BaseHTTPRequestHandler):
         if _app_instance:
             s["current_task"] = getattr(_app_instance, "current_task", "")
             s["mode"] = getattr(_app_instance, "mode", "")
-        elif self.app:
-            s.update(self.app.get_status())
+        else:
+            # WebApp owns the PjskApp reference; expose it through the HTTP
+            # server instead of assuming every handler has an instance attr.
+            app = _app_instance or getattr(self.server, "app", None)
+            get_status = getattr(app, "get_status", None)
+            if callable(get_status):
+                s.update(get_status())
         return s
 
     def _get_screenshot(self) -> dict:
@@ -700,6 +705,8 @@ class WebApp:
         """启动并运行 HTTP 服务器 (阻塞)。"""
         try:
             self._server = HTTPServer((self.host, self.port), WebHandler)
+            # BaseHTTPRequestHandler instances can access their owning server.
+            self._server.app = self.app
         except OSError as exc:
             if exc.errno == errno.EADDRINUSE:
                 logger.error(
