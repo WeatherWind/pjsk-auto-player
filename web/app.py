@@ -697,7 +697,19 @@ class WebApp:
 
     def run(self):
         """启动并运行 HTTP 服务器 (阻塞)。"""
-        self._server = HTTPServer((self.host, self.port), WebHandler)
+        try:
+            self._server = HTTPServer((self.host, self.port), WebHandler)
+        except OSError as exc:
+            if exc.errno == 98:
+                logger.error(
+                    "Web server cannot bind %s:%s: address already in use. "
+                    "Another PJSK instance or service is already listening; "
+                    "stop that process or configure a different web.port. (%s)",
+                    self.host, self.port, exc,
+                )
+                return
+            raise
+
         logger.info("🌐 Web GUI V2 已启动: http://%s:%s", self.host, self.port)
         print(f"\n  🌐 PJSK Web GUI V2: http://localhost:{self.port}")
         print(f"  ─────────────────────────────────────")
@@ -706,7 +718,10 @@ class WebApp:
             self._server.serve_forever()
         except KeyboardInterrupt:
             print("\n⏹ 服务已停止")
-            self._server.server_close()
+        finally:
+            if self._server:
+                self._server.server_close()
+                self._server = None
 
     def start_background(self):
         """在后台线程启动服务器。"""
