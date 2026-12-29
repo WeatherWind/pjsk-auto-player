@@ -27,7 +27,7 @@ class AdbConfig(BaseModel):
 
     executable: str = Field("adb", description="ADB 可执行文件路径")
     device_serial: str = Field("", description="设备序列号 (空则自动检测)")
-    screencap_method: Literal["auto", "exec-out", "file", "scrcpy"] = Field(
+    screencap_method: Literal["auto", "raw", "exec-out", "file", "scrcpy"] = Field(
         "auto", description="截图方法"
     )
     temp_dir: str = Field("/sdcard/", description="截图临时目录")

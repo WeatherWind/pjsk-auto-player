@@ -15,6 +15,7 @@ PJSK Auto Player — 分层配置系统 (Config V2)
 from __future__ import annotations
 
 import logging
+import copy
 import os
 import threading
 import time
@@ -77,6 +78,25 @@ def _ensure_defaults(cfg: dict) -> dict:
             "lane_count": 5,
             "lane_start_ratio": 0.05,
             "lane_end_ratio": 0.95,
+            "left_lanes": [0.15, 0.25, 0.35],
+            "right_lanes": [0.65, 0.75, 0.85],
+            "detect_radius": 30,
+            "note_detect_region_ratio": 0.35,
+        },
+        "detection": {
+            "method": "brightness",
+            "brightness": {
+                "threshold": 200,
+                "min_contour_area": 50,
+                "max_contour_area": 500,
+            },
+            "color": {
+                "white_range": [0, 0, 200, 180, 50, 255],
+                "color_range": [0, 80, 150, 180, 255, 255],
+            },
+            "confirmation_frames": 1,
+            "ignore_regions": [[0.0, 0.0, 1.0, 0.08], [0.0, 0.92, 1.0, 1.0]],
+            "flick": {"method": "gradient", "template_dir": "flick_templates"},
         },
         "play": {
             "mode": "live",  # ap | fc | live | auto (浮动)
@@ -151,14 +171,18 @@ def _ensure_defaults(cfg: dict) -> dict:
             "detected_server": "",
         },
     }
-    # 递归合并
-    for key, val in defaults.items():
-        if key not in cfg:
-            cfg[key] = val
-        elif isinstance(val, dict):
-            for sub_key, sub_val in val.items():
-                if sub_key not in cfg[key]:
-                    cfg[key][sub_key] = sub_val
+    # 递归补齐默认值，保留用户已有配置。旧实现只合并一层，
+    # 导致 detection.brightness / detection.color 等嵌套字段缺失。
+    def _fill_missing(target: dict, fallback: dict) -> None:
+        for key, value in fallback.items():
+            if key not in target or target[key] is None:
+                target[key] = copy.deepcopy(value)
+            elif isinstance(value, dict) and isinstance(target[key], dict):
+                _fill_missing(target[key], value)
+
+    if not isinstance(cfg, dict):
+        cfg = {}
+    _fill_missing(cfg, defaults)
     return cfg
 
 

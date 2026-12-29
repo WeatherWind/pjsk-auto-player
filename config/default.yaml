@@ -15,7 +15,7 @@
 adb:
   executable: "adb"           # ADB 路径 (PATH 或绝对路径)
   device_serial: ""           # 设备序列号 (多设备时必填)
-  screencap_method: "auto"    # auto | exec-out | file | scrcpy
+  screencap_method: "auto"    # auto | raw | exec-out | file | scrcpy
   temp_dir: "/sdcard/"
   auto_connect: true          # 启动时自动连接
   reconnect_delay: 2.0        # 断线后重试间隔 (秒)
@@ -59,6 +59,30 @@ screen:
   # 判定线左右边界 (相对比例)
   lane_start_ratio: 0.05
   lane_end_ratio: 0.95
+  left_lanes: [0.15, 0.25, 0.35]
+  right_lanes: [0.65, 0.75, 0.85]
+  detect_radius: 30
+  note_detect_region_ratio: 0.35
+
+# ============================================================
+# 图像检测参数 (ScreenAnalyzer 必需)
+# ============================================================
+detection:
+  method: "brightness"
+  brightness:
+    threshold: 200
+    min_contour_area: 50
+    max_contour_area: 500
+  color:
+    white_range: [0, 0, 200, 180, 50, 255]
+    color_range: [0, 80, 150, 180, 255, 255]
+  confirmation_frames: 1
+  ignore_regions:
+    - [0.0, 0.0, 1.0, 0.08]
+    - [0.0, 0.92, 1.0, 1.0]
+  flick:
+    method: "gradient"
+    template_dir: "flick_templates"
 
 # ============================================================
 # 执行设置
