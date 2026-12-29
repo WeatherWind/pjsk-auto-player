@@ -19,7 +19,7 @@ def test_legacy_scrcpy_detects_missing_ppm_option(monkeypatch):
         "scrcpy_controller.subprocess.run",
         lambda *args, **kwargs: SimpleNamespace(
             returncode=0,
-            stdout="scrcpy 5.2\\nOptions: --record --v4l2-sink",
+            stdout="scrcpy 5.2\nOptions: --record --v4l2-sink",
             stderr="",
         ),
     )
