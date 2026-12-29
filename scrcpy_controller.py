@@ -78,10 +78,41 @@ class ScrcpyController:
             )
             return exe
 
+    def _supports_ppm_output(self) -> bool:
+        """检测当前 scrcpy 是否支持旧版 PPM stdout 参数。
+
+        scrcpy 5.x 已移除 --output-format=ppm。必须在启动流之前检测，
+        否则旧实现会等待首帧超时，再尝试 ADB，白白增加约 1 秒延迟。
+        """
+        try:
+            result = subprocess.run(
+                [self.executable, "--help"],
+                capture_output=True,
+                text=True,
+                timeout=5,
+                check=False,
+            )
+        except (OSError, subprocess.SubprocessError) as exc:
+            logger.warning("无法检测 scrcpy 参数兼容性: %s", exc)
+            return False
+
+        help_text = (result.stdout or "") + "\\n" + (result.stderr or "")
+        return (
+            result.returncode == 0
+            and "--output-format" in help_text
+            and "ppm" in help_text.lower()
+        )
+
     def start(self) -> bool:
         """启动 scrcpy PPM 视频流。返回是否成功。"""
         if self._running:
             return True
+
+        if not self._supports_ppm_output():
+            logger.warning(
+                "当前 scrcpy 不支持 --output-format=ppm，跳过旧版视频流，直接回退 ADB"
+            )
+            return False
 
         max_fps = self.cfg.get("max_fps", 60)
         bit_rate = self.cfg.get("bit_rate", 8000000)
