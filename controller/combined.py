@@ -132,33 +132,36 @@ class CombinedController(BaseController):
 
     # ── Lifecycle ──────────────────────────────────────────────
 
+    def _connect_unlocked(self) -> bool:
+        """Connect to the first working backend while the caller holds _lock."""
+        if self._connected and self._active_backend:
+            return True
+
+        for name, cls, meta in self._available_backends:
+            logger.info("Attempting backend '%s': %s", name, meta["description"])
+            try:
+                backend = cls(self.config)
+                if backend.connect():
+                    self._active_backend = backend
+                    self._active_name = name
+                    self._connected = True
+                    self._last_switch_time = time.time()
+                    logger.info("CombinedController: active backend = '%s' (%s)",
+                                name, meta["description"])
+                    return True
+            except Exception as e:
+                logger.warning("Backend '%s' connect failed: %s", name, e)
+
+        self._active_backend = None
+        self._active_name = None
+        self._connected = False
+        logger.error("All backends failed to connect")
+        return False
+
     def connect(self) -> bool:
-        """Connect using the best available backend.
-
-        Tries backends in priority order (scrcpy → ADB).
-        Returns True if any backend connects successfully.
-        """
+        """Connect using the best available backend (scrcpy → ADB)."""
         with self._lock:
-            if self._connected and self._active_backend:
-                return True
-
-            for name, cls, meta in self._available_backends:
-                logger.info("Attempting backend '%s': %s", name, meta["description"])
-                try:
-                    backend = cls(self.config)
-                    if backend.connect():
-                        self._active_backend = backend
-                        self._active_name = name
-                        self._connected = True
-                        self._last_switch_time = time.time()
-                        logger.info("CombinedController: active backend = '%s' (%s)",
-                                    name, meta["description"])
-                        return True
-                except Exception as e:
-                    logger.warning("Backend '%s' connect failed: %s", name, e)
-
-            logger.error("All backends failed to connect")
-            return False
+            return self._connect_unlocked()
 
     def disconnect(self) -> bool:
         """Disconnect the active backend."""
@@ -264,14 +267,18 @@ class CombinedController(BaseController):
                 elapsed = time.perf_counter() - t0
 
                 if frame is None:
-                    # Backend might have failed — try to reconnect
+                    # Reconnect without calling connect(): this method already
+                    # holds _lock, and connect() would try to acquire it again.
                     logger.warning("Backend '%s' returned None, attempting reconnect",
                                    self._active_name)
-                    self._active_backend.disconnect()
+                    try:
+                        self._active_backend.disconnect()
+                    except Exception as e:
+                        logger.warning("Backend disconnect after capture failure: %s", e)
                     self._active_backend = None
+                    self._active_name = None
                     self._connected = False
-                    self.connect()
-                    if self._active_backend:
+                    if self._connect_unlocked() and self._active_backend:
                         return self._active_backend.screencap()
                     return None
 
