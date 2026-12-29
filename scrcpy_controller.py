@@ -96,7 +96,7 @@ class ScrcpyController:
             logger.warning("无法检测 scrcpy 参数兼容性: %s", exc)
             return False
 
-        help_text = (result.stdout or "") + "\\n" + (result.stderr or "")
+        help_text = (result.stdout or "") + "\n" + (result.stderr or "")
         return (
             result.returncode == 0
             and "--output-format" in help_text
