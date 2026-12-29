@@ -46,6 +46,7 @@ class ScrcpyController:
         self._lock = threading.Lock()
         self._running = False
         self._reader_thread: Optional[threading.Thread] = None
+        self._stderr_thread: Optional[threading.Thread] = None
         self._frame_count = 0
         self._fps = 0.0
         self._last_fps_time = time.time()
@@ -77,10 +78,41 @@ class ScrcpyController:
             )
             return exe
 
+    def _supports_ppm_output(self) -> bool:
+        """检测当前 scrcpy 是否支持旧版 PPM stdout 参数。
+
+        scrcpy 5.x 已移除 --output-format=ppm。必须在启动流之前检测，
+        否则旧实现会等待首帧超时，再尝试 ADB，白白增加约 1 秒延迟。
+        """
+        try:
+            result = subprocess.run(
+                [self.executable, "--help"],
+                capture_output=True,
+                text=True,
+                timeout=5,
+                check=False,
+            )
+        except (OSError, subprocess.SubprocessError) as exc:
+            logger.warning("无法检测 scrcpy 参数兼容性: %s", exc)
+            return False
+
+        help_text = (result.stdout or "") + "\n" + (result.stderr or "")
+        return (
+            result.returncode == 0
+            and "--output-format" in help_text
+            and "ppm" in help_text.lower()
+        )
+
     def start(self) -> bool:
         """启动 scrcpy PPM 视频流。返回是否成功。"""
         if self._running:
             return True
+
+        if not self._supports_ppm_output():
+            logger.warning(
+                "当前 scrcpy 不支持 --output-format=ppm，跳过旧版视频流，直接回退 ADB"
+            )
+            return False
 
         max_fps = self.cfg.get("max_fps", 60)
         bit_rate = self.cfg.get("bit_rate", 8000000)
@@ -111,7 +143,7 @@ class ScrcpyController:
             self._process = subprocess.Popen(
                 cmd,
                 stdout=subprocess.PIPE,
-                stderr=subprocess.DEVNULL,
+                stderr=subprocess.PIPE,
                 bufsize=0,  # 无缓冲
             )
         except FileNotFoundError:
@@ -128,6 +160,12 @@ class ScrcpyController:
             name="scrcpy-ppm-reader"
         )
         self._reader_thread.start()
+        self._stderr_thread = threading.Thread(
+            target=self._read_stderr,
+            daemon=True,
+            name="scrcpy-stderr-reader",
+        )
+        self._stderr_thread.start()
 
         # 等待首帧
         for _ in range(100):
@@ -141,6 +179,19 @@ class ScrcpyController:
         logger.warning("scrcpy PPM 启动超时 (未收到帧)")
         self.stop()
         return False
+
+    def _read_stderr(self):
+        """持续读取 scrcpy stderr，避免错误原因被静默丢弃或管道阻塞。"""
+        process = self._process
+        if process is None or process.stderr is None:
+            return
+        try:
+            for raw_line in iter(process.stderr.readline, b""):
+                message = raw_line.decode("utf-8", errors="replace").strip()
+                if message:
+                    logger.warning("scrcpy: %s", message)
+        except (OSError, ValueError):
+            pass
 
     def _read_loop(self):
         """
@@ -297,4 +348,7 @@ class ScrcpyController:
                 except Exception:
                     pass
             self._process = None
+        if self._stderr_thread and self._stderr_thread.is_alive():
+            self._stderr_thread.join(timeout=1)
+        self._stderr_thread = None
         logger.info("scrcpy PPM 已停止")

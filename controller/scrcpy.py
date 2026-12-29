@@ -161,8 +161,37 @@ class ScrcpyController(BaseController):
 
     # ── Scrcpy Stream ──────────────────────────────────────────
 
+    def _supports_ppm_output(self) -> bool:
+        """Return whether the installed scrcpy CLI supports legacy PPM stdout.
+
+        Upstream scrcpy 5.x does not expose the old --output-format=ppm
+        option. Detect this before spawning the streaming process so the
+        CombinedController can move directly to its ADB fallback.
+        """
+        try:
+            result = subprocess.run(
+                [self.executable, "--help"],
+                capture_output=True,
+                text=True,
+                timeout=5,
+                check=False,
+            )
+        except (OSError, subprocess.SubprocessError) as e:
+            logger.warning("Unable to inspect scrcpy CLI capabilities: %s", e)
+            return False
+
+        help_text = (result.stdout or "") + "\n" + (result.stderr or "")
+        return result.returncode == 0 and "--output-format" in help_text
+
     def _start_scrcpy(self) -> bool:
-        """Launch scrcpy in PPM output mode."""
+        """Launch scrcpy in legacy PPM output mode when the CLI supports it."""
+        if not self._supports_ppm_output():
+            logger.warning(
+                "Installed scrcpy does not support --output-format=ppm; "
+                "skipping legacy stream and allowing ADB fallback"
+            )
+            return False
+
         cmd = [self.executable]
 
         if self.serial:

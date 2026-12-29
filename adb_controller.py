@@ -27,6 +27,7 @@ class ADBController:
     """ADB 控制器, 封装设备连接、截图、触摸操作。"""
 
     def __init__(self, config: dict):
+        self.config = config
         self.cfg = config["adb"]
         self.screen = config["screen"]
         self.executable = self._find_adb()
@@ -218,38 +219,43 @@ class ADBController:
                 if self._async_frame is None:
                     logger.debug("异步截屏: 缓存帧为空, 回退到同步模式")
 
-        method = self.cfg.get("screencap_method", "auto")
+        method = str(self.cfg.get("screencap_method", "auto") or "auto").strip().lower()
+        if method not in {"auto", "scrcpy", "raw", "exec-out", "file"}:
+            logger.warning("未知截图方法 %r，改用自动降级链", method)
+            method = "auto"
 
-        # ===== auto 模式 — 自动检测最快可用后端 =====
-        if method == "auto":
-            if self._scrcpy_ready:
-                return self._screencap_scrcpy()
-            # 首次: 尝试自动检测 scrcpy
+        # scrcpy 启动失败或首帧超时时，继续尝试 ADB 原生截图。
+        # 不要把自动模式写回配置，避免临时故障永久改变用户设置。
+        fallback_order = {
+            "auto": ("scrcpy", "raw", "exec-out", "file"),
+            "scrcpy": ("scrcpy", "raw", "exec-out", "file"),
+            "raw": ("raw", "exec-out", "file"),
+            "exec-out": ("exec-out", "file"),
+            "file": ("file", "exec-out"),
+        }
+        capture_methods = {
+            "scrcpy": self._screencap_scrcpy,
+            "raw": self._screencap_raw,
+            "exec-out": self._screencap_execout,
+            "file": self._screencap_file,
+        }
+
+        for backend in fallback_order[method]:
             try:
-                import shutil
-                if shutil.which("scrcpy"):
-                    logger.debug("scrcpy 已检测到, 自动启用 scrcpy 后端")
-                    self.cfg["screencap_method"] = "scrcpy"
-                    self._scrcpy_ready = True
-                    return self._screencap_scrcpy()
-            except Exception:
-                pass
-            # scrcpy 不可用, 降级到 raw screencap (比 PNG 快 2-3x)
-            logger.debug("scrcpy 未安装, 使用 ADB raw screencap (10-25 FPS)")
-            self.cfg["screencap_method"] = "raw"
-            return self._screencap_raw()
+                frame = capture_methods[backend]()
+            except Exception as exc:
+                logger.warning("%s 截图后端异常: %s", backend, exc)
+                frame = None
+            if frame is not None:
+                if backend != method and method != "auto":
+                    logger.info("截图后端已降级到 %s", backend)
+                elif method == "auto":
+                    logger.debug("自动截图选择后端: %s", backend)
+                return frame
+            logger.warning("%s 截图后端未返回有效帧", backend)
 
-        if method == "scrcpy":
-            return self._screencap_scrcpy()
-        elif method == "raw":
-            return self._screencap_raw()
-        elif method == "exec-out":
-            return self._screencap_execout()
-        elif method == "file":
-            return self._screencap_file()
-        else:
-            logger.error(f"不支持的 screencap 方法: {method}")
-            return None
+        logger.error("所有截图后端均失败 (尝试顺序: %s)", " -> ".join(fallback_order[method]))
+        return None
 
     def _screencap_raw(self) -> Optional[np.ndarray]:
         """
@@ -387,15 +393,15 @@ class ADBController:
                 "请确保 scrcpy_controller.py 在项目目录中。"
             )
             self._scrcpy_ready = False
-            return self._screencap_execout()
+            return None
 
         if not hasattr(self, '_scrcpy_instance') or self._scrcpy_instance is None:
-            self._scrcpy_instance = ScrcpyController(self.cfg)
+            self._scrcpy_instance = ScrcpyController(self.config)
             if not self._scrcpy_instance.start():
                 logger.error("scrcpy 启动失败, 回退到 ADB screencap")
                 self._scrcpy_instance = None
                 self._scrcpy_ready = False
-                return self._screencap_execout()
+                return None
             self._scrcpy_ready = True
 
         frame = self._scrcpy_instance.get_frame()
@@ -405,8 +411,7 @@ class ADBController:
             self.close_scrcpy()
             self._scrcpy_instance = None
             self._scrcpy_ready = False
-            # 降级到 ADB
-            return self._screencap_execout()
+            return None
         return frame
 
     def close_scrcpy(self):

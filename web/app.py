@@ -27,6 +27,7 @@ API 端点:
 """
 
 import argparse
+import errno
 import base64
 import json
 import logging
@@ -275,8 +276,13 @@ class WebHandler(BaseHTTPRequestHandler):
         if _app_instance:
             s["current_task"] = getattr(_app_instance, "current_task", "")
             s["mode"] = getattr(_app_instance, "mode", "")
-        elif self.app:
-            s.update(self.app.get_status())
+        else:
+            # WebApp owns the PjskApp reference; expose it through the HTTP
+            # server instead of assuming every handler has an instance attr.
+            app = _app_instance or getattr(self.server, "app", None)
+            get_status = getattr(app, "get_status", None)
+            if callable(get_status):
+                s.update(get_status())
         return s
 
     def _get_screenshot(self) -> dict:
@@ -697,7 +703,21 @@ class WebApp:
 
     def run(self):
         """启动并运行 HTTP 服务器 (阻塞)。"""
-        self._server = HTTPServer((self.host, self.port), WebHandler)
+        try:
+            self._server = HTTPServer((self.host, self.port), WebHandler)
+            # BaseHTTPRequestHandler instances can access their owning server.
+            self._server.app = self.app
+        except OSError as exc:
+            if exc.errno == errno.EADDRINUSE:
+                logger.error(
+                    "Web server cannot bind %s:%s: address already in use. "
+                    "Another PJSK instance or service is already listening; "
+                    "stop that process or configure a different web.port. (%s)",
+                    self.host, self.port, exc,
+                )
+                return
+            raise
+
         logger.info("🌐 Web GUI V2 已启动: http://%s:%s", self.host, self.port)
         print(f"\n  🌐 PJSK Web GUI V2: http://localhost:{self.port}")
         print(f"  ─────────────────────────────────────")
@@ -706,7 +726,10 @@ class WebApp:
             self._server.serve_forever()
         except KeyboardInterrupt:
             print("\n⏹ 服务已停止")
-            self._server.server_close()
+        finally:
+            if self._server:
+                self._server.server_close()
+                self._server = None
 
     def start_background(self):
         """在后台线程启动服务器。"""

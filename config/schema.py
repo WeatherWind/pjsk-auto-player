@@ -35,7 +35,7 @@ CONFIG_SCHEMA: dict[str, dict] = {
             "screencap_method": {
                 "type": "str",
                 "default": "auto",
-                "choices": ["auto", "exec-out", "file", "scrcpy"],
+                "choices": ["auto", "raw", "exec-out", "file", "scrcpy"],
                 "description": "截图方法",
             },
             "temp_dir": {"type": "str", "default": "/sdcard/", "description": "截图临时目录"},

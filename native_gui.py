@@ -49,7 +49,8 @@ class Theme:
     WARNING    = "#ff9100"   # 警告橙
     ERROR      = "#ff1744"   # 错误红
     BORDER     = "#2a2a4a"   # 边框
-    _IS_MAC = hasattr(os, 'uname') and Theme._IS_MAC
+    # Determine platform directly; Theme is not bound until this class body finishes.
+    _IS_MAC = os.name == "posix" and hasattr(os, "uname") and os.uname().sysname == "Darwin"
     FONT       = ("SF Mono" if _IS_MAC else "Consolas", 11)
     FONT_SM    = ("SF Mono" if _IS_MAC else "Consolas", 10)
     FONT_TITLE = ("SF Pro Display" if _IS_MAC else "Segoe UI", 14, "bold")
