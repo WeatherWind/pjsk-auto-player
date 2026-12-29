@@ -180,7 +180,7 @@ class ScrcpyController(BaseController):
             logger.warning("Unable to inspect scrcpy CLI capabilities: %s", e)
             return False
 
-        help_text = (result.stdout or "") + "\\n" + (result.stderr or "")
+        help_text = (result.stdout or "") + "\n" + (result.stderr or "")
         return result.returncode == 0 and "--output-format" in help_text
 
     def _start_scrcpy(self) -> bool:
